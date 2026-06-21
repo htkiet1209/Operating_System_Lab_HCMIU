@@ -1,0 +1,127 @@
+Name: Hoang Tuan Kiet
+ID: ITITIU19065
+Lab 6
+Thread and Lock
+
+Lab Activity: Threads: Introductory: Lost-Update 1 
+Understanding the 'lost-update' problem 
+1. Inspect the initial value of the data field. 
+Q1. If one thousand increment updates are performed, what value should it end up at?  
+2000
+2. Click the 'Start ADD Thread' button to run the ADD thread in isolation. 
+Q2. Was the result as expected? (if not, check your maths!). 
+Yes, the result is exact the same as measure
+3. Note the value of the data field now. 
+Q3. If one thousand decrement updates are performed, what value should it end up at? 
+The value should be end up at 0
+4. Click the 'Start SUBTRACT Thread' button to run the SUBTRACT thread in isolation. 
+Q4. Was the result as expected? (if not, check your maths!). 
+The result is matched 0.
+Q5. If the threads are run sequentially (as above), are there any issues concerning access to the shared variable that can lead to its corruption? 
+No .If the threads are run sequentially, the ADD thread completed update variable and write then the SUBSTRACT start to do its work. So 2 thread don't access the shared variable at the same time so no race condition occur
+5. Click the 'Reset data field' button to reset the value of the data variable to 1000. 
+Q6. Given a starting value of 1000, if one thousand increment updates are performed, and one thousand decrements are performed, what should the final value be?  
+If no problem occurs, then the result might 1000
+6. Click the 'Start both threads' button to run the two threads concurrently. 
+7. When both threads have finished check their transaction counts to ensure both executed 1000 transactions, hence determine the correct value of the data variable. 
+Q8. Is the actual data variable value correct? If not what could have caused the discrepancy?
+The actual data variable value is incorrect because when threads run at the same time, one thread was allowed to access the variable whilst the other had already started a transaction based on the value of the variable leading to a race condition. 
+
+
+Lab Activity: Threads: Introductory: Lost-Update 2 
+Understanding the 'lost-update' problem 
+The Lost-Update 1 activity exposed the lost-update problem. 
+We saw that a discrepancy occurred between the expected value and the actual final value of a shared variable. Some of the updates were lost. 
+This is because one thread was allowed to access the variable whilst the other had already started a transaction based on the value of the variable. 
+Q1. How does this problem relate to transactions in database applications? 
+In a database, this is equivalent to a lost update error in a transaction without locking the data.
+Q2. How many of the ACID properties of transactions have been violated? 
+Three:
++Atomicity: Each "+1" or "-1" operation is essentially a sequence of actions: read local variable ? update ? write back. If two threads interleave in between (race condition), one operation may be partially executed and overwritten by the other thread ? the result does not correspond to the "whole" or "none" of each transaction. Therefore, atomicity is not guaranteed.
++Isolating: Two threads interacting with the same common variable without isolating each other, leading to lost updates or reading old values and then overwriting. 
++Consistency: The final value must be 1000 but as the photo the result is 894, which means the consistency is violated
+Q3. How could this problem affect applications such as: An on-line flight booking system? A warehouse stock-management system? 
+For flight booking system, race condition can cause overbooking: For example,
+A booking system have server A and B. When 2 customers book the same seat from 2 sever at the same time, Server A: read 1 seat left, Server B: also read 1 seat, so we have 2 customers get the same seat.
+For warehouse stock-management, it can cause:
+Incorrect inventory quantity report, double derivery for the same container, overwritten in recording quantity.
+Q4. Think of at least one other real-world application that would be affected by the lost-update problem? 
+Bank system, e-wallet:
+-Account balance: 1,000,000
++Thread A processes transfer -1,000,000
++Thread B processes withdraw-1,000,000
+If two parallel transactions are not isolated:
++Both can read balance 1,000,000
++A transfers 1,000,000 and writes back
++B withdraw 1,000,000 and overwrites
+? User do A and B transfer at the same time, he get 2,000,000
+1. Investigate if the problem has a random aspect, or if the discrepancy is predictable. Repeat the following steps three times: 
+A. Ensure the value of the data variable is 1000 (Click the 'Reset data field' button if necessary). 
+B. Click the 'Start both threads' button to run the two threads concurrently. 
+C. When both threads have finished check their transaction counts to ensure both executed 1000 transactions, hence determine the correct value of the data variable. 
+D. Make a note of the extent of the discrepancy. 
+
+Q5. Compare the three discrepancies. Is the actual discrepancy predictable, or does it seem to have a random element? 
+The discrepancies are quite different from expected.
+It cannot be predicted, because the OS decide when thread ADD, SUTRACT read or write and it depend on multiple components that we can't control. So it have random component.
+Q6. If there is a random element, where does it come from (think carefully about the mechanism at play here - two threads are executing concurrently but without synchronisation - what could go wrong)? 
+When two threads run at the same time without synchronization, it can cause:
++Race condition ? wrong calculation result.
++Lost update ? one thread overwrites the other thread's result.
++Reading data that is being modified ? wrong data or program error.
++Crash if one thread changes memory that the other thread is using.
+It can come from OS scheduling, preemption, runtime, hardware, false sharing
+Q7. Is the problem more serious if the discrepancy is predictable? Or if the discrepancy is not predictable?
+
+
+
+Lab Activity: Threads: Introductory: Locks 1 
+The need for locks 
+The Lost-Update 1 and Lost-Update 2 activities exposed the lost-update problem, and showed us that the extent of the problem is unpredictable. Therefore, we must find a mechanism to prevent the problem from occurring. 
+Q1. Could a locking mechanism be the answer? If so, how would it work? 
+Yes. Locking mechanism can use to stop 2 threads access shared data so we can prevent lost-update because: When 1 thread is locked, other thread have to wait, just 1 thread can read/update the share data at that time so the race condition cannot happen and it prevent lost-update
+Q2. Would it be adequate to apply the lock to only one of the threads, or does it have to apply to both? 
+We need to apply locking for both threads. B/c if just 1 thread is locked, the other can access directly on shared data so the data still can be overwritten or lost-updated.
+Q3. Is it necessary to use a read-lock, a write-lock, or is it important to prevent both reading and writing while the lock is applied, to ensure that no lost-updates occur (think about the properties of transactions)? 
+To avoid losing updates, it is enough to lock the writing code with an exclusive lock.
+ 
+While a thread is writing, other threads cannot read or write ? it is like a transaction must "hold the lock" to avoid losing data.
+Read-write locks are only needed when you want to optimize performance (multiple threads reading at the same time).
+? Not required 
+The transactions are a sequence of three stages: Read the current value into thread-local storage, Increment (or decrement) the value locally, Write the new value to the shared variable. 
+Q4. At what point in this sequence should the lock be applied to the transaction? 
+Before READ . Because when read before locking, other thread can update data and cause lost-update
+Q5. At what point should the lock be released? Investigate the various combinations of locking strategies: 
+Lock should be release after complete WRITE. If we release lock soon, other thread can update share data.
+1. Click the 'Use Locking' button. 
+2. Repeat the following steps until all combinations of lock apply and release have been tried: 
+A. Ensure the value of the data variable is 1000 (Click the 'Reset data field' button if necessary). 
+B. Select an option from the APPLY LOCK choices. 
+C. Select an option from the RELEASE LOCK choices. 
+D. Click the 'Start both threads' button to run the two threads concurrently. 
+E. When both threads have finished check their transaction counts to ensure both executed 1000 transactions, hence determine the correct value of the data variable. 
+F. Make a note of the extent of the discrepancy. 
+
+
+
+
+In this case (before READ, after WRITE), the result is correct
+
+
+
+
+
+
+Q6. Have you found a combination of applying and releasing locks that always ensures that there is NO discrepancy? Are you sure - repeat the emulation with these settings a few times - does it ALWAYS work? The use of the lock forces mutually exclusive access to the variable. 
+The case of before READ, after WRITE 
+Q7. Could you explain clearly to a friend what the above statement means - try it? Mutual exclusion prevents the lost-update problem. 
+It actually lock before read share data until after write data. I work because it protects the entire transaction as an atomic block:
+-Lock before reading
++No other thread can change the value while you are preparing to read.
++You are guaranteed to read the "latest value".
+-Hold the lock during computation and writing
++No other thread can jump in to read/write the old value.
++Completely avoid race conditions and lost updates.
+-Release the lock after writing
+Ensure the new value has been safely updated before another thread is allowed access.
+
